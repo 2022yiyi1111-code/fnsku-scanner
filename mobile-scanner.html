@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#667eea">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23667eea' width='100' height='100' rx='20'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white'>📦</text></svg>">
+    <title>扫码点数工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        /* 顶部状态栏 */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .header h1 {
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+        
+        .status {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .status.scanning {
+            color: #90EE90;
+        }
+        
+        .total-box {
+            background: rgba(255,255,255,0.2);
+            border-radius: 8px;
+            padding: 8px 15px;
+            margin-top: 10px;
+            display: inline-block;
+        }
+        
+        .total-num {
+            font-size: 28px;
+            font-weight: bold;
+        }
+        
+        /* 主内容区 */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            gap: 10px;
+        }
+        
+        /* 扫码区域 */
+        .scan-area {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .scan-header {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        #reader {
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #000;
+        }
+        
+        #reader video {
+            width: 100% !important;
+            border-radius: 8px;
+        }
+        
+        /* 手动输入 */
+        .manual-input {
+            margin-top: 10px;
+        }
+        
+        .manual-input input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        
+        .manual-input input:focus {
+            border-color: #667eea;
+        }
+        
+        /* 当前扫描信息 */
+        .current-info {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 15px;
+        }
+        
+        .info-left {
+            flex: 1;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        
+        .info-label {
+            color: #888;
+            font-size: 14px;
+        }
+        
+        .info-value {
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        .info-value.sku { color: #667eea; }
+        .info-value.color { color: #f59e0b; }
+        .info-value.size { color: #8b5cf6; }
+        
+        /* 大数字显示 */
+        .count-display {
+            flex-shrink: 0;
+            width: 100px;
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+        }
+        
+        .count-label {
+            font-size: 12px;
+            color: #2e7d32;
+            margin-bottom: 5px;
+        }
+        
+        .count-num {
+            font-size: 48px;
+            font-weight: bold;
+            color: #1b5e20;
+            line-height: 1;
+        }
+        
+        .count-num.flash {
+            animation: countFlash 0.1s ease;
+        }
+        
+        @keyframes countFlash {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        /* 历史记录 */
+        .history {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            flex: 1;
+            min-height: 200px;
+        }
+        
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .history-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+        
+        .history-count {
+            background: #667eea;
+            color: white;
+            padding: 3px 10px;
+            border-radius: 10px;
+            font-size: 12px;
+        }
+        
+        .history-list {
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+        
+        .history-item-info {
+            flex: 1;
+        }
+        
+        .history-item-count {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+            min-width: 40px;
+            text-align: center;
+        }
+        
+        .history-item-delete {
+            background: #ff4757;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            margin-left: 10px;
+            cursor: pointer;
+        }
+        
+        .empty-state {
+            text-align: center;
+            color: #aaa;
+            padding: 30px;
+        }
+        
+        /* 底部按钮 */
+        .bottom-btns {
+            position: sticky;
+            bottom: 0;
+            background: white;
+            padding: 10px;
+            display: flex;
+            gap: 10px;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        
+        .btn:active {
+            transform: scale(0.98);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+        
+        .btn-warning {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+        
+        .btn-outline {
+            background: white;
+            color: #666;
+            border: 2px solid #ddd;
+        }
+        
+        /* 弹窗 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .modal.show {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            width: 100%;
+            max-width: 350px;
+            text-align: center;
+        }
+        
+        .modal-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .modal-body {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+        
+        .modal-btn-group {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .modal-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+        
+        .modal-btn-yes {
+            background: #667eea;
+            color: white;
+        }
+        
+        .modal-btn-no {
+            background: #eee;
+            color: #666;
+        }
+        
+        /* 报警效果 */
+        .alert-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 999;
+            opacity: 0;
+        }
+        
+        .alert-overlay.flash {
+            animation: alertFlash 0.8s ease;
+        }
+        
+        @keyframes alertFlash {
+            0%, 100% { opacity: 0; background: transparent; }
+            25% { opacity: 1; background: rgba(255, 0, 0, 0.5); }
+            50% { opacity: 0; background: transparent; }
+            75% { opacity: 1; background: rgba(255, 255, 255, 0.8); }
+        }
+        
+        /* 提示消息 */
+        .toast {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 12px 25px;
+            border-radius: 25px;
+            font-size: 14px;
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 500;
+        }
+        
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        
+        /* 隐藏video元素 */
+        #qr-scan-region video {
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 报警闪烁层 -->
+    <div class="alert-overlay" id="alertOverlay"></div>
+    
+    <!-- 提示消息 -->
+    <div class="toast" id="toast"></div>
+    
+    <!-- 顶部状态栏 -->
+    <div class="header">
+        <h1>📦 FNSKU 扫码点数</h1>
+        <div class="status" id="status">等待预扫开始</div>
+        <div class="total-box">
+            今日总计: <span class="total-num" id="totalCount">0</span> 件
+        </div>
+    </div>
+    
+    <!-- 主内容区 -->
+    <div class="main-content">
+        <!-- 扫码区域 -->
+        <div class="scan-area">
+            <div class="scan-header">📷 扫描区域 (对准条码)</div>
+            <div id="reader"></div>
+            <div class="manual-input">
+                <input type="text" id="manualCode" placeholder="或手动输入FNSKU码后回车">
+            </div>
+        </div>
+        
+        <!-- 当前扫描信息 -->
+        <div class="current-info">
+            <div class="info-left">
+                <div class="info-row">
+                    <span class="info-label">SKU</span>
+                    <span class="info-value sku" id="infoSku">-</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">颜色</span>
+                    <span class="info-value color" id="infoColor">-</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">尺码</span>
+                    <span class="info-value size" id="infoSize">-</span>
+                </div>
+            </div>
+            <div class="count-display">
+                <span class="count-label">数量</span>
+                <span class="count-num" id="countNum">0</span>
+            </div>
+        </div>
+        
+        <!-- 历史记录 -->
+        <div class="history">
+            <div class="history-header">
+                <span class="history-title">📋 已保存记录</span>
+                <span class="history-count" id="historyCount">0</span>
+            </div>
+            <div class="history-list" id="historyList">
+                <div class="empty-state">暂无记录</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 底部按钮 -->
+    <div class="bottom-btns">
+        <button class="btn btn-warning" id="btnEnd">🏁 结束当前</button>
+        <button class="btn btn-success" id="btnSave">💾 保存导出</button>
+        <button class="btn btn-outline" id="btnClear">🗑️ 清空</button>
+    </div>
+    
+    <!-- 换款确认弹窗 -->
+    <div class="modal" id="modalChange">
+        <div class="modal-content">
+            <div class="modal-title">⚠️ SKU变化</div>
+            <div class="modal-body" id="modalBody"></div>
+            <div class="modal-btn-group">
+                <button class="modal-btn modal-btn-no" id="modalNo">继续当前</button>
+                <button class="modal-btn modal-btn-yes" id="modalYes">切换新SKU</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 确认弹窗 -->
+    <div class="modal" id="modalConfirm">
+        <div class="modal-content">
+            <div class="modal-title" id="confirmTitle">确认操作</div>
+            <div class="modal-body" id="confirmBody"></div>
+            <div class="modal-btn-group">
+                <button class="modal-btn modal-btn-no" id="confirmNo">取消</button>
+                <button class="modal-btn modal-btn-yes" id="confirmYes">确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- html5-qrcode 库 -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    
+    <script>
+        // ====== 状态管理 ======
+        const state = {
+            mode: 'waiting',  // waiting / scanning
+            currentFnsku: null,
+            currentSku: null,
+            currentColor: null,
+            currentSize: null,
+            currentCount: 0,
+            records: [],
+            todayTotal: 0,
+            lastCode: '',
+            lastTime: 0,
+            processing: false,
+            pendingNewFnsku: null
+        };
+        
+        // ====== DOM元素 ======
+        const els = {
+            status: document.getElementById('status'),
+            totalCount: document.getElementById('totalCount'),
+            infoSku: document.getElementById('infoSku'),
+            infoColor: document.getElementById('infoColor'),
+            infoSize: document.getElementById('infoSize'),
+            countNum: document.getElementById('countNum'),
+            historyList: document.getElementById('historyList'),
+            historyCount: document.getElementById('historyCount'),
+            alertOverlay: document.getElementById('alertOverlay'),
+            toast: document.getElementById('toast'),
+            modalChange: document.getElementById('modalChange'),
+            modalBody: document.getElementById('modalBody'),
+            modalYes: document.getElementById('modalYes'),
+            modalNo: document.getElementById('modalNo'),
+            modalConfirm: document.getElementById('modalConfirm'),
+            confirmTitle: document.getElementById('confirmTitle'),
+            confirmBody: document.getElementById('confirmBody'),
+            confirmYes: document.getElementById('confirmYes'),
+            confirmNo: document.getElementById('confirmNo')
+        };
+        
+        // ====== 音频上下文 ======
+        let audioCtx = null;
+        
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+        
+        function beep(freq, duration) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.value = freq;
+            osc.type = 'square';
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+        
+        function beepAlert() {
+            // 紧急蜂鸣 - 30次高频交替
+            let count = 0;
+            const interval = setInterval(() => {
+                beep(count % 2 === 0 ? 3500 : 2800, 0.08);
+                count++;
+                if (count >= 30) clearInterval(interval);
+            }, 10);
+        }
+        
+        function beepCount() {
+            beep(2000, 0.05);
+        }
+        
+        // ====== 视觉报警 ======
+        function flashAlert() {
+            els.alertOverlay.classList.remove('flash');
+            void els.alertOverlay.offsetWidth; // 触发重绘
+            els.alertOverlay.classList.add('flash');
+        }
+        
+        function flashCount() {
+            els.countNum.classList.remove('flash');
+            void els.countNum.offsetWidth;
+            els.countNum.classList.add('flash');
+        }
+        
+        // ====== 提示消息 ======
+        function showToast(msg, duration = 2000) {
+            els.toast.textContent = msg;
+            els.toast.classList.add('show');
+            setTimeout(() => els.toast.classList.remove('show'), duration);
+        }
+        
+        // ====== 解析FNSKU ======
+        function parseFnsku(code) {
+            // 从历史记录匹配
+            for (let i = state.records.length - 1; i >= 0; i--) {
+                const r = state.records[i];
+                if (r.fnsku && r.fnsku.length >= 6 && code.startsWith(r.fnsku.slice(0, 6))) {
+                    return { sku: r.sku, color: r.color, size: r.size };
+                }
+            }
+            // 生成临时标识
+            return { 
+                sku: `SKU-${code.slice(0, 8)}`, 
+                color: '未知颜色', 
+                size: '未知尺码' 
+            };
+        }
+        
+        // ====== 更新显示 ======
+        function updateDisplay() {
+            els.infoSku.textContent = state.currentSku || '-';
+            els.infoColor.textContent = state.currentColor || '-';
+            els.infoSize.textContent = state.currentSize || '-';
+            els.countNum.textContent = state.currentCount;
+            els.totalCount.textContent = state.todayTotal;
+            els.historyCount.textContent = state.records.length;
+        }
+        
+        function updateStatus() {
+            if (state.mode === 'waiting') {
+                els.status.textContent = '等待预扫开始';
+                els.status.classList.remove('scanning');
+            } else {
+                els.status.textContent = `● 扫描中: ${state.currentSku}`;
+                els.status.classList.add('scanning');
+            }
+        }
+        
+        function renderHistory() {
+            if (state.records.length === 0) {
+                els.historyList.innerHTML = '<div class="empty-state">暂无记录</div>';
+                return;
+            }
+            
+            els.historyList.innerHTML = state.records.map((r, i) => `
+                <div class="history-item">
+                    <div class="history-item-info">
+                        <div><strong>${r.sku}</strong> ${r.color} ${r.size}</div>
+                    </div>
+                    <span class="history-item-count">${r.count}</span>
+                    <button class="history-item-delete" onclick="deleteRecord(${i})">删除</button>
+                </div>
+            `).join('');
+        }
+        
+        // ====== 处理扫码 ======
+        function processScan(code) {
+            initAudio();
+            
+            if (!code || state.processing) return;
+            
+            // 防重复
+            const now = Date.now();
+            if (code === state.lastCode && now - state.lastTime < 300) {
+                return;
+            }
+            state.lastCode = code;
+            state.lastTime = now;
+            
+            state.processing = true;
+            
+            if (state.mode === 'waiting') {
+                // 预扫开始
+                const info = parseFnsku(code);
+                state.mode = 'scanning';
+                state.currentFnsku = code;
+                state.currentSku = info.sku;
+                state.currentColor = info.color;
+                state.currentSize = info.size;
+                state.currentCount = 1;
+                
+                updateDisplay();
+                updateStatus();
+                showToast(`开始扫描: ${info.sku}`);
+                beepCount();
+                
+            } else {
+                // 扫描中
+                if (code === state.currentFnsku) {
+                    // 同款计数
+                    state.currentCount++;
+                    els.countNum.textContent = state.currentCount;
+                    flashCount();
+                    beepCount();
+                } else {
+                    // 换款报警
+                    const newInfo = parseFnsku(code);
+                    state.pendingNewFnsku = code;
+                    beepAlert();
+                    flashAlert();
+                    
+                    els.modalBody.innerHTML = `
+                        <strong>当前:</strong> ${state.currentSku} ${state.currentColor} ${state.currentSize}<br><br>
+                        <strong>扫描到:</strong> ${newInfo.sku} ${newInfo.color} ${newInfo.size}
+                    `;
+                    els.modalChange.classList.add('show');
+                }
+            }
+            
+            state.processing = false;
+        }
+        
+        // ====== 切换SKU ======
+        function switchToNew() {
+            const code = state.pendingNewFnsku;
+            const info = parseFnsku(code);
+            
+            saveCurrent();
+            resetCurrent();
+            
+            state.mode = 'scanning';
+            state.currentFnsku = code;
+            state.currentSku = info.sku;
+            state.currentColor = info.color;
+            state.currentSize = info.size;
+            state.currentCount = 1;
+            
+            updateDisplay();
+            updateStatus();
+            els.modalChange.classList.remove('show');
+            showToast(`切换: ${info.sku}`);
+        }
+        
+        function continueCurrent() {
+            els.modalChange.classList.remove('show');
+            state.pendingNewFnsku = null;
+        }
+        
+        // ====== 保存/重置 ======
+        function saveCurrent() {
+            if (state.currentCount > 0) {
+                state.records.push({
+                    sku: state.currentSku,
+                    color: state.currentColor,
+                    size: state.currentSize,
+                    count: state.currentCount,
+                    fnsku: state.currentFnsku,
+                    time: new Date().toLocaleString()
+                });
+                state.todayTotal += state.currentCount;
+                renderHistory();
+            }
+        }
+        
+        function resetCurrent() {
+            state.mode = 'waiting';
+            state.currentFnsku = null;
+            state.currentSku = null;
+            state.currentColor = null;
+            state.currentSize = null;
+            state.currentCount = 0;
+            updateDisplay();
+            updateStatus();
+        }
+        
+        function endCurrent() {
+            if (state.mode === 'waiting') {
+                showToast('当前没有正在扫描的SKU');
+                return;
+            }
+            saveCurrent();
+            resetCurrent();
+            showToast('已保存，可继续扫码');
+        }
+        
+        function deleteRecord(index) {
+            state.records.splice(index, 1);
+            renderHistory();
+            updateDisplay();
+        }
+        
+        function clearAll() {
+            if (state.records.length === 0 && state.mode === 'waiting') return;
+            
+            els.confirmTitle.textContent = '清空确认';
+            els.confirmBody.textContent = '确定清空所有记录吗？';
+            els.confirmYes.onclick = () => {
+                state.records = [];
+                state.todayTotal = 0;
+                resetCurrent();
+                renderHistory();
+                updateDisplay();
+                els.modalConfirm.classList.remove('show');
+                showToast('已清空');
+            };
+            els.modalConfirm.classList.add('show');
+        }
+        
+        // ====== 导出Excel ======
+        function saveToExcel() {
+            if (state.records.length === 0) {
+                showToast('暂无记录');
+                return;
+            }
+            
+            // 生成CSV格式
+            let csv = 'SKU,颜色,尺码,数量,FNSKU,保存时间\n';
+            state.records.forEach(r => {
+                csv += `"${r.sku}","${r.color}","${r.size}",${r.count},"${r.fnsku}","${r.time}"\n`;
+            });
+            
+            // 下载
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `入库记录_${new Date().toFormat?.('YYYYMMDD_HHMM') || new Date().toISOString().slice(0,16).replace(/:/g,'')}`;
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            showToast('已导出CSV文件');
+        }
+        
+        // ====== 扫码器初始化 ======
+        async function initScanner() {
+            try {
+                const html5QrCode = new Html5Qrcode("reader");
+                
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    {
+                        fps: 10,
+                        qrbox: { width: 250, height: 150 },
+                        aspectRatio: 1.0
+                    },
+                    (decodedText) => {
+                        processScan(decodedText);
+                    },
+                    (errorMessage) => {
+                        // 扫描中，静默忽略
+                    }
+                );
+                
+                console.log('Scanner started');
+            } catch (err) {
+                console.error('Scanner error:', err);
+                showToast('摄像头启动失败，请允许权限');
+            }
+        }
+        
+        // ====== 事件绑定 ======
+        document.getElementById('btnEnd').addEventListener('click', endCurrent);
+        document.getElementById('btnSave').addEventListener('click', saveToExcel);
+        document.getElementById('btnClear').addEventListener('click', clearAll);
+        
+        document.getElementById('manualCode').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                const code = e.target.value.trim();
+                if (code) {
+                    processScan(code);
+                    e.target.value = '';
+                }
+            }
+        });
+        
+        els.modalYes.addEventListener('click', switchToNew);
+        els.modalNo.addEventListener('click', continueCurrent);
+        els.confirmNo.addEventListener('click', () => els.modalConfirm.classList.remove('show'));
+        
+        // 点击弹窗背景关闭
+        els.modalChange.addEventListener('click', (e) => {
+            if (e.target === els.modalChange) continueCurrent();
+        });
+        els.modalConfirm.addEventListener('click', (e) => {
+            if (e.target === els.modalConfirm) els.modalConfirm.classList.remove('show');
+        });
+        
+        // ====== 启动 ======
+        document.addEventListener('DOMContentLoaded', () => {
+            initScanner();
+            updateDisplay();
+            updateStatus();
+        });
+    </script>
+</body>
+</html>
