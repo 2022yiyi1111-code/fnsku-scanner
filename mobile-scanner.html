@@ -5,9 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#667eea">
+    <meta name="theme-color" content="#1a1a2e">
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23667eea' width='100' height='100' rx='20'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white'>📦</text></svg>">
     <title>扫码点数工具</title>
     <style>
         * {
@@ -19,208 +18,244 @@
         
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #f5f5f5;
+            background: #1a1a2e;
             min-height: 100vh;
-            overflow-x: hidden;
+            color: white;
         }
         
         /* 顶部状态栏 */
         .header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 15px;
-            text-align: center;
+            background: linear-gradient(135deg, #16213e 0%, #1a1a2e 100%);
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             position: sticky;
             top: 0;
             z-index: 100;
         }
         
-        .header h1 {
-            font-size: 18px;
-            margin-bottom: 5px;
-        }
-        
         .status {
             font-size: 14px;
-            opacity: 0.9;
+            color: #888;
         }
         
         .status.scanning {
-            color: #90EE90;
+            color: #00ff88;
         }
         
         .total-box {
-            background: rgba(255,255,255,0.2);
-            border-radius: 8px;
-            padding: 8px 15px;
-            margin-top: 10px;
-            display: inline-block;
+            text-align: right;
+        }
+        
+        .total-label {
+            font-size: 12px;
+            color: #666;
         }
         
         .total-num {
-            font-size: 28px;
+            font-size: 24px;
             font-weight: bold;
+            color: #00ff88;
         }
         
-        /* 主内容区 */
+        /* 主内容 - 扫码区域占主要空间 */
         .main-content {
             display: flex;
             flex-direction: column;
-            padding: 10px;
-            gap: 10px;
+            min-height: calc(100vh - 60px);
         }
         
-        /* 扫码区域 */
+        /* 扫码区域 - 占60% */
         .scan-area {
-            background: white;
-            border-radius: 12px;
-            padding: 15px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }
-        
-        .scan-header {
-            font-size: 14px;
-            color: #666;
-            margin-bottom: 10px;
+            flex: 0 0 60vh;
+            background: #000;
+            position: relative;
+            display: flex;
+            flex-direction: column;
         }
         
         #reader {
+            flex: 1;
             width: 100%;
-            border-radius: 8px;
-            overflow: hidden;
-            background: #000;
         }
         
         #reader video {
             width: 100% !important;
-            border-radius: 8px;
+            height: 100% !important;
+            object-fit: cover !important;
         }
         
-        /* 手动输入 */
-        .manual-input {
-            margin-top: 10px;
+        /* 扫描框样式 */
+        .scan-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 85%;
+            max-width: 350px;
+            aspect-ratio: 1.5;
+            pointer-events: none;
         }
         
-        .manual-input input {
-            width: 100%;
-            padding: 12px;
-            border: 2px solid #ddd;
-            border-radius: 8px;
-            font-size: 16px;
-            outline: none;
-            transition: border-color 0.3s;
+        .scan-overlay::before,
+        .scan-overlay::after {
+            content: '';
+            position: absolute;
+            border: 3px solid #00ff88;
         }
         
-        .manual-input input:focus {
-            border-color: #667eea;
+        .scan-overlay::before {
+            top: 0; left: 0; right: 0;
+            border-bottom: none;
+            border-radius: 8px 8px 0 0;
         }
         
-        /* 当前扫描信息 */
+        .scan-overlay::after {
+            bottom: 0; left: 0; right: 0;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+        }
+        
+        .scan-corner {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border: 4px solid #00ff88;
+        }
+        
+        .scan-corner.tl { top: -3px; left: -3px; border-right: none; border-bottom: none; border-radius: 8px 0 0 0; }
+        .scan-corner.tr { top: -3px; right: -3px; border-left: none; border-bottom: none; border-radius: 0 8px 0 0; }
+        .scan-corner.bl { bottom: -3px; left: -3px; border-right: none; border-top: none; border-radius: 0 0 0 8px; }
+        .scan-corner.br { bottom: -3px; right: -3px; border-left: none; border-top: none; border-radius: 0 0 8px 0; }
+        
+        .scan-tip {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            color: #00ff88;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 13px;
+        }
+        
+        /* 当前扫描信息 - 次区域 */
         .current-info {
-            background: white;
-            border-radius: 12px;
+            background: #16213e;
             padding: 15px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
             display: flex;
+            align-items: center;
             gap: 15px;
+            border-bottom: 1px solid #333;
         }
         
-        .info-left {
+        .info-details {
             flex: 1;
         }
         
         .info-row {
             display: flex;
             justify-content: space-between;
-            padding: 8px 0;
-            border-bottom: 1px solid #eee;
-        }
-        
-        .info-row:last-child {
-            border-bottom: none;
+            padding: 5px 0;
+            font-size: 14px;
         }
         
         .info-label {
-            color: #888;
-            font-size: 14px;
+            color: #666;
         }
         
         .info-value {
             font-weight: 600;
-            font-size: 14px;
         }
         
-        .info-value.sku { color: #667eea; }
-        .info-value.color { color: #f59e0b; }
-        .info-value.size { color: #8b5cf6; }
+        .info-value.sku { color: #00d4ff; }
+        .info-value.color { color: #ffaa00; }
+        .info-value.size { color: #aa88ff; }
         
-        /* 大数字显示 */
+        /* 大数量显示 */
         .count-display {
-            flex-shrink: 0;
-            width: 100px;
-            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
-            border-radius: 12px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 10px;
+            background: linear-gradient(135deg, #00ff88 0%, #00cc6a 100%);
+            border-radius: 16px;
+            padding: 15px 25px;
+            text-align: center;
+            min-width: 100px;
         }
         
         .count-label {
-            font-size: 12px;
-            color: #2e7d32;
-            margin-bottom: 5px;
+            font-size: 11px;
+            color: #004d29;
+            margin-bottom: 2px;
         }
         
         .count-num {
-            font-size: 48px;
+            font-size: 42px;
             font-weight: bold;
-            color: #1b5e20;
+            color: #003d20;
             line-height: 1;
         }
         
         .count-num.flash {
-            animation: countFlash 0.1s ease;
+            animation: countFlash 0.15s ease;
         }
         
         @keyframes countFlash {
             0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.1); }
+            50% { transform: scale(1.15); }
         }
         
-        /* 历史记录 */
-        .history {
-            background: white;
-            border-radius: 12px;
-            padding: 15px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        /* 历史记录 - 可折叠 */
+        .history-section {
+            background: #16213e;
             flex: 1;
-            min-height: 200px;
         }
         
         .history-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 10px;
+            padding: 12px 15px;
+            cursor: pointer;
+            background: #1a1a2e;
+        }
+        
+        .history-header:active {
+            background: #222;
         }
         
         .history-title {
-            font-size: 16px;
+            font-size: 14px;
             font-weight: 600;
         }
         
         .history-count {
-            background: #667eea;
-            color: white;
-            padding: 3px 10px;
+            background: #00ff88;
+            color: #003d20;
+            padding: 2px 10px;
             border-radius: 10px;
             font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .history-arrow {
+            color: #666;
+            font-size: 12px;
+            transition: transform 0.3s;
+        }
+        
+        .history-section.open .history-arrow {
+            transform: rotate(180deg);
         }
         
         .history-list {
-            max-height: 250px;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        
+        .history-section.open .history-list {
+            max-height: 300px;
             overflow-y: auto;
         }
         
@@ -228,10 +263,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 10px;
-            background: #f9f9f9;
-            border-radius: 8px;
-            margin-bottom: 8px;
+            padding: 10px 15px;
+            border-bottom: 1px solid #333;
             font-size: 13px;
         }
         
@@ -240,75 +273,82 @@
         }
         
         .history-item-count {
-            font-size: 20px;
+            font-size: 22px;
             font-weight: bold;
-            color: #667eea;
-            min-width: 40px;
-            text-align: center;
+            color: #00ff88;
+            margin: 0 10px;
         }
         
         .history-item-delete {
             background: #ff4757;
             color: white;
             border: none;
-            padding: 5px 10px;
+            padding: 5px 12px;
             border-radius: 5px;
-            font-size: 12px;
-            margin-left: 10px;
-            cursor: pointer;
+            font-size: 11px;
         }
         
         .empty-state {
             text-align: center;
-            color: #aaa;
-            padding: 30px;
+            color: #555;
+            padding: 20px;
+        }
+        
+        /* 手动输入 */
+        .manual-input {
+            padding: 10px 15px;
+            background: #16213e;
+        }
+        
+        .manual-input input {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            background: #2a2a4a;
+            color: white;
+        }
+        
+        .manual-input input::placeholder {
+            color: #666;
+        }
+        
+        .manual-input input:focus {
+            outline: 2px solid #00ff88;
         }
         
         /* 底部按钮 */
         .bottom-btns {
-            position: sticky;
-            bottom: 0;
-            background: white;
-            padding: 10px;
+            background: #16213e;
+            padding: 10px 15px;
             display: flex;
-            gap: 10px;
-            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            gap: 8px;
         }
         
         .btn {
             flex: 1;
-            padding: 14px;
+            padding: 12px;
             border: none;
-            border-radius: 10px;
-            font-size: 15px;
+            border-radius: 8px;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
-            transition: transform 0.1s, opacity 0.2s;
         }
         
-        .btn:active {
-            transform: scale(0.98);
-        }
-        
-        .btn-primary {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        .btn-end {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a5a 100%);
             color: white;
         }
         
-        .btn-success {
-            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
-            color: white;
+        .btn-save {
+            background: linear-gradient(135deg, #00ff88 0%, #00cc6a 100%);
+            color: #003d20;
         }
         
-        .btn-warning {
-            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-            color: white;
-        }
-        
-        .btn-outline {
-            background: white;
-            color: #666;
-            border: 2px solid #ddd;
+        .btn-clear {
+            background: #333;
+            color: #aaa;
         }
         
         /* 弹窗 */
@@ -319,8 +359,8 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0,0,0,0.7);
-            z-index: 1000;
+            background: rgba(0,0,0,0.85);
+            z-index: 200;
             align-items: center;
             justify-content: center;
             padding: 20px;
@@ -331,24 +371,25 @@
         }
         
         .modal-content {
-            background: white;
+            background: #1a1a2e;
             border-radius: 16px;
             padding: 25px;
             width: 100%;
             max-width: 350px;
             text-align: center;
+            border: 1px solid #333;
         }
         
         .modal-title {
             font-size: 18px;
             font-weight: bold;
             margin-bottom: 15px;
-            color: #333;
+            color: #ff6b6b;
         }
         
         .modal-body {
             font-size: 14px;
-            color: #666;
+            color: #aaa;
             margin-bottom: 20px;
             line-height: 1.6;
         }
@@ -363,18 +404,19 @@
             padding: 12px;
             border: none;
             border-radius: 8px;
-            font-size: 15px;
+            font-size: 14px;
+            font-weight: 600;
             cursor: pointer;
         }
         
         .modal-btn-yes {
-            background: #667eea;
-            color: white;
+            background: #00ff88;
+            color: #003d20;
         }
         
         .modal-btn-no {
-            background: #eee;
-            color: #666;
+            background: #333;
+            color: #aaa;
         }
         
         /* 报警效果 */
@@ -385,45 +427,42 @@
             width: 100%;
             height: 100%;
             pointer-events: none;
-            z-index: 999;
+            z-index: 150;
             opacity: 0;
         }
         
         .alert-overlay.flash {
-            animation: alertFlash 0.8s ease;
+            animation: alertFlash 0.6s ease;
         }
         
         @keyframes alertFlash {
             0%, 100% { opacity: 0; background: transparent; }
-            25% { opacity: 1; background: rgba(255, 0, 0, 0.5); }
-            50% { opacity: 0; background: transparent; }
-            75% { opacity: 1; background: rgba(255, 255, 255, 0.8); }
+            20% { opacity: 1; background: rgba(255, 0, 0, 0.6); }
+            40% { opacity: 0; background: transparent; }
+            60% { opacity: 1; background: rgba(255, 255, 255, 0.6); }
+            80% { opacity: 0; background: transparent; }
         }
         
         /* 提示消息 */
         .toast {
             position: fixed;
-            top: 80px;
+            top: 70px;
             left: 50%;
             transform: translateX(-50%) translateY(-20px);
-            background: rgba(0,0,0,0.8);
-            color: white;
-            padding: 12px 25px;
+            background: rgba(0, 255, 136, 0.9);
+            color: #003d20;
+            padding: 10px 25px;
             border-radius: 25px;
             font-size: 14px;
+            font-weight: 600;
             opacity: 0;
             transition: all 0.3s ease;
-            z-index: 500;
+            z-index: 300;
         }
         
         .toast.show {
             opacity: 1;
             transform: translateX(-50%) translateY(0);
-        }
-        
-        /* 隐藏video元素 */
-        #qr-scan-region video {
-            border-radius: 8px;
         }
     </style>
 </head>
@@ -436,27 +475,33 @@
     
     <!-- 顶部状态栏 -->
     <div class="header">
-        <h1>📦 FNSKU 扫码点数</h1>
         <div class="status" id="status">等待预扫开始</div>
         <div class="total-box">
-            今日总计: <span class="total-num" id="totalCount">0</span> 件
+            <div class="total-label">今日总计</div>
+            <div class="total-num" id="totalCount">0</div>
         </div>
     </div>
     
     <!-- 主内容区 -->
     <div class="main-content">
-        <!-- 扫码区域 -->
+        <!-- 扫码区域 - 占主要空间 -->
         <div class="scan-area">
-            <div class="scan-header">📷 扫描区域 (对准条码)</div>
             <div id="reader"></div>
-            <div class="manual-input">
-                <input type="text" id="manualCode" placeholder="或手动输入FNSKU码后回车">
+            
+            <!-- 扫描框装饰 -->
+            <div class="scan-overlay">
+                <div class="scan-corner tl"></div>
+                <div class="scan-corner tr"></div>
+                <div class="scan-corner bl"></div>
+                <div class="scan-corner br"></div>
             </div>
+            
+            <div class="scan-tip">📷 对准条码自动扫描</div>
         </div>
         
-        <!-- 当前扫描信息 -->
+        <!-- 当前扫描信息 - 次区域 -->
         <div class="current-info">
-            <div class="info-left">
+            <div class="info-details">
                 <div class="info-row">
                     <span class="info-label">SKU</span>
                     <span class="info-value sku" id="infoSku">-</span>
@@ -471,28 +516,33 @@
                 </div>
             </div>
             <div class="count-display">
-                <span class="count-label">数量</span>
-                <span class="count-num" id="countNum">0</span>
+                <div class="count-label">数量</div>
+                <div class="count-num" id="countNum">0</div>
             </div>
         </div>
         
-        <!-- 历史记录 -->
-        <div class="history">
-            <div class="history-header">
-                <span class="history-title">📋 已保存记录</span>
-                <span class="history-count" id="historyCount">0</span>
+        <!-- 手动输入 -->
+        <div class="manual-input">
+            <input type="text" id="manualCode" placeholder="📝 手动输入条码后回车">
+        </div>
+        
+        <!-- 历史记录 - 可折叠 -->
+        <div class="history-section" id="historySection">
+            <div class="history-header" onclick="toggleHistory()">
+                <span class="history-title">📋 已保存记录 <span id="historyCount">0</span> 条</span>
+                <span class="history-arrow">▼</span>
             </div>
             <div class="history-list" id="historyList">
                 <div class="empty-state">暂无记录</div>
             </div>
         </div>
-    </div>
-    
-    <!-- 底部按钮 -->
-    <div class="bottom-btns">
-        <button class="btn btn-warning" id="btnEnd">🏁 结束当前</button>
-        <button class="btn btn-success" id="btnSave">💾 保存导出</button>
-        <button class="btn btn-outline" id="btnClear">🗑️ 清空</button>
+        
+        <!-- 底部按钮 -->
+        <div class="bottom-btns">
+            <button class="btn btn-end" id="btnEnd">🏁 结束</button>
+            <button class="btn btn-save" id="btnSave">💾 导出</button>
+            <button class="btn btn-clear" id="btnClear">🗑️ 清空</button>
+        </div>
     </div>
     
     <!-- 换款确认弹窗 -->
@@ -502,7 +552,7 @@
             <div class="modal-body" id="modalBody"></div>
             <div class="modal-btn-group">
                 <button class="modal-btn modal-btn-no" id="modalNo">继续当前</button>
-                <button class="modal-btn modal-btn-yes" id="modalYes">切换新SKU</button>
+                <button class="modal-btn modal-btn-yes" id="modalYes">切换</button>
             </div>
         </div>
     </div>
@@ -525,7 +575,7 @@
     <script>
         // ====== 状态管理 ======
         const state = {
-            mode: 'waiting',  // waiting / scanning
+            mode: 'waiting',
             currentFnsku: null,
             currentSku: null,
             currentColor: null,
@@ -549,6 +599,7 @@
             countNum: document.getElementById('countNum'),
             historyList: document.getElementById('historyList'),
             historyCount: document.getElementById('historyCount'),
+            historySection: document.getElementById('historySection'),
             alertOverlay: document.getElementById('alertOverlay'),
             toast: document.getElementById('toast'),
             modalChange: document.getElementById('modalChange'),
@@ -572,37 +623,49 @@
         }
         
         function beep(freq, duration) {
-            if (!audioCtx) return;
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.frequency.value = freq;
-            osc.type = 'square';
-            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
-            osc.start();
-            osc.stop(audioCtx.currentTime + duration);
+            if (!audioCtx) initAudio();
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.frequency.value = freq;
+                osc.type = 'square';
+                gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e) {}
         }
         
+        // 扫描成功提示音
+        function beepSuccess() {
+            beep(1800, 0.08);
+            setTimeout(() => beep(2200, 0.1), 80);
+        }
+        
+        // 换款紧急报警
         function beepAlert() {
-            // 紧急蜂鸣 - 30次高频交替
             let count = 0;
             const interval = setInterval(() => {
-                beep(count % 2 === 0 ? 3500 : 2800, 0.08);
+                if (count < 10) beep(3500, 0.06);
+                else if (count < 20) beep(2800, 0.05);
+                else beep(4000, 0.04);
                 count++;
                 if (count >= 30) clearInterval(interval);
-            }, 10);
+            }, 15);
         }
         
-        function beepCount() {
-            beep(2000, 0.05);
+        // 开始扫描提示音
+        function beepStart() {
+            beep(1500, 0.1);
+            setTimeout(() => beep(2000, 0.15), 100);
         }
         
         // ====== 视觉报警 ======
         function flashAlert() {
             els.alertOverlay.classList.remove('flash');
-            void els.alertOverlay.offsetWidth; // 触发重绘
+            void els.alertOverlay.offsetWidth;
             els.alertOverlay.classList.add('flash');
         }
         
@@ -619,21 +682,20 @@
             setTimeout(() => els.toast.classList.remove('show'), duration);
         }
         
+        // ====== 折叠历史记录 ======
+        function toggleHistory() {
+            els.historySection.classList.toggle('open');
+        }
+        
         // ====== 解析FNSKU ======
         function parseFnsku(code) {
-            // 从历史记录匹配
             for (let i = state.records.length - 1; i >= 0; i--) {
                 const r = state.records[i];
                 if (r.fnsku && r.fnsku.length >= 6 && code.startsWith(r.fnsku.slice(0, 6))) {
                     return { sku: r.sku, color: r.color, size: r.size };
                 }
             }
-            // 生成临时标识
-            return { 
-                sku: `SKU-${code.slice(0, 8)}`, 
-                color: '未知颜色', 
-                size: '未知尺码' 
-            };
+            return { sku: `SKU-${code.slice(0, 8)}`, color: '未知颜色', size: '未知尺码' };
         }
         
         // ====== 更新显示 ======
@@ -651,7 +713,7 @@
                 els.status.textContent = '等待预扫开始';
                 els.status.classList.remove('scanning');
             } else {
-                els.status.textContent = `● 扫描中: ${state.currentSku}`;
+                els.status.textContent = `● ${state.currentSku}`;
                 els.status.classList.add('scanning');
             }
         }
@@ -679,18 +741,14 @@
             
             if (!code || state.processing) return;
             
-            // 防重复
             const now = Date.now();
-            if (code === state.lastCode && now - state.lastTime < 300) {
-                return;
-            }
+            if (code === state.lastCode && now - state.lastTime < 300) return;
             state.lastCode = code;
             state.lastTime = now;
             
             state.processing = true;
             
             if (state.mode === 'waiting') {
-                // 预扫开始
                 const info = parseFnsku(code);
                 state.mode = 'scanning';
                 state.currentFnsku = code;
@@ -701,27 +759,24 @@
                 
                 updateDisplay();
                 updateStatus();
-                showToast(`开始扫描: ${info.sku}`);
-                beepCount();
+                showToast(`开始: ${info.sku}`);
+                beepStart();
                 
             } else {
-                // 扫描中
                 if (code === state.currentFnsku) {
-                    // 同款计数
                     state.currentCount++;
                     els.countNum.textContent = state.currentCount;
                     flashCount();
-                    beepCount();
+                    beepSuccess();
                 } else {
-                    // 换款报警
                     const newInfo = parseFnsku(code);
                     state.pendingNewFnsku = code;
                     beepAlert();
                     flashAlert();
                     
                     els.modalBody.innerHTML = `
-                        <strong>当前:</strong> ${state.currentSku} ${state.currentColor} ${state.currentSize}<br><br>
-                        <strong>扫描到:</strong> ${newInfo.sku} ${newInfo.color} ${newInfo.size}
+                        <strong>当前:</strong> ${state.currentSku}<br>
+                        <strong>扫描:</strong> ${newInfo.sku}
                     `;
                     els.modalChange.classList.add('show');
                 }
@@ -790,7 +845,7 @@
             }
             saveCurrent();
             resetCurrent();
-            showToast('已保存，可继续扫码');
+            showToast('已保存');
         }
         
         function deleteRecord(index) {
@@ -816,29 +871,27 @@
             els.modalConfirm.classList.add('show');
         }
         
-        // ====== 导出Excel ======
+        // ====== 导出 ======
         function saveToExcel() {
             if (state.records.length === 0) {
                 showToast('暂无记录');
                 return;
             }
             
-            // 生成CSV格式
             let csv = 'SKU,颜色,尺码,数量,FNSKU,保存时间\n';
             state.records.forEach(r => {
                 csv += `"${r.sku}","${r.color}","${r.size}",${r.count},"${r.fnsku}","${r.time}"\n`;
             });
             
-            // 下载
             const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `入库记录_${new Date().toFormat?.('YYYYMMDD_HHMM') || new Date().toISOString().slice(0,16).replace(/:/g,'')}`;
+            a.download = `入库记录_${new Date().toISOString().slice(0,16).replace(/T/g,'_').replace(/:/g,'')}`;
             a.click();
             URL.revokeObjectURL(url);
             
-            showToast('已导出CSV文件');
+            showToast('已导出');
         }
         
         // ====== 扫码器初始化 ======
@@ -850,21 +903,17 @@
                     { facingMode: "environment" },
                     {
                         fps: 10,
-                        qrbox: { width: 250, height: 150 },
+                        qrbox: { width: 300, height: 180 },
                         aspectRatio: 1.0
                     },
                     (decodedText) => {
                         processScan(decodedText);
                     },
-                    (errorMessage) => {
-                        // 扫描中，静默忽略
-                    }
+                    (errorMessage) => {}
                 );
-                
-                console.log('Scanner started');
             } catch (err) {
                 console.error('Scanner error:', err);
-                showToast('摄像头启动失败，请允许权限');
+                showToast('摄像头启动失败');
             }
         }
         
@@ -887,7 +936,6 @@
         els.modalNo.addEventListener('click', continueCurrent);
         els.confirmNo.addEventListener('click', () => els.modalConfirm.classList.remove('show'));
         
-        // 点击弹窗背景关闭
         els.modalChange.addEventListener('click', (e) => {
             if (e.target === els.modalChange) continueCurrent();
         });
